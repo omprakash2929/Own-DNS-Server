@@ -4,6 +4,12 @@ import struct
 HOST = "127.0.0.1"
 PORT = 5300
 
+#! Our own tiny "DNS database": domain name -> IP address
+
+RECORDS = {
+    "example.com":'93.184.216.34',
+    "test.local":'127.0.0.1'
+}
 
 def parse_header(data):
     # The header is always the first 12 bytes.
