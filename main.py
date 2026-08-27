@@ -57,6 +57,16 @@ def parse_question(data, offset=12):
     }, offset
 
 
+def encode_domain(domain_name):
+    
+    parts = domain_name.split(".")
+    encoded = b""
+    for part in parts:
+        encoded += bytes([len(part)]) + part.encode("asii")
+    
+    encoded += b"\x00"
+    return encoded
+
 def main():
     # AF_INET = IPv4, SOCK_DGRAM = UDP (unlike TCP used in web servers)
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
