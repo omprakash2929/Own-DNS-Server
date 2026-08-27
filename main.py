@@ -62,7 +62,7 @@ def encode_domain(domain_name):
     parts = domain_name.split(".")
     encoded = b""
     for part in parts:
-        encoded += bytes([len(part)]) + part.encode("asii")
+        encoded += bytes([len(part)]) + part.encode("ascii")
     
     encoded += b"\x00" # null terminator marks end of name
     return encoded
@@ -125,6 +125,16 @@ def main():
         print(f"[+] Parsed question: {question}")
 
         # No reply sent yet - that's the next step
+        
+        domain = question["domain_name"]
+ 
+        if domain in RECORDS:
+            ip_address = RECORDS[domain]
+            response = build_respones(data, header, question, ip_address)
+            sock.sendto(response, addr)
+            print(f"[+] Replied with {ip_address} for {domain}")
+        else:
+            print(f"[-] No record found for {domain}, not replying (yet)")
 
 
 if __name__ == "__main__":
