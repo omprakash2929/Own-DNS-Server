@@ -58,14 +58,51 @@ def parse_question(data, offset=12):
 
 
 def encode_domain(domain_name):
-    
+     # Reverse of parsing: turn "example.com" back into [7]example[3]com[0]
     parts = domain_name.split(".")
     encoded = b""
     for part in parts:
         encoded += bytes([len(part)]) + part.encode("asii")
     
-    encoded += b"\x00"
+    encoded += b"\x00" # null terminator marks end of name
     return encoded
+
+def build_respones(query_data,query_header,question,ip_address):
+    # --- Headers -----
+    respones_id = query_header["id"]
+
+    flags = 0x8180
+
+    qdcount = 1
+    ancount = 1
+    nscount = 0
+    arcount = 0
+    
+    header = struct.pack(">6H", respones_id,flags,qdcount,ancount,nscount,arcount)
+    
+    # --- Question section (echoed back exactly as received) ---
+    qname = encode_domain(question["domain_name"])
+    question_section = qname + struct.pack(">HH", question["qtype"], question["qclass"])
+ 
+    # --- Answer section ---
+    # 0xC00C is a compression pointer meaning "name is at byte offset 12"
+    # (right after the 12-byte header, where the question's name starts)
+    name_pointer = struct.pack(">H", 0xC00C)
+ 
+    answer_type = 1       # A record
+    answer_class = 1      # IN
+    ttl = 300              # how long (seconds) a resolver may cache this
+    ip_bytes = socket.inet_aton(ip_address)  # converts "1.2.3.4" -> 4 raw bytes
+    rdlength = len(ip_bytes)
+ 
+    answer_section = (
+        name_pointer
+        + struct.pack(">HHIH", answer_type, answer_class, ttl, rdlength)
+        + ip_bytes
+    )
+    
+    return header + question_section + answer_section
+
 
 def main():
     # AF_INET = IPv4, SOCK_DGRAM = UDP (unlike TCP used in web servers)
