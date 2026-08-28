@@ -4,12 +4,32 @@ import struct
 HOST = "127.0.0.1"
 PORT = 5300
 
+UPSTREAM_DNS = "8.8.8.8"   # Google's public DNS server
+UPSTREAM_PORT = 53
+FORWARD_TIMEOUT = 3         # seconds to wait before giving up on upstream
+
 #! Our own tiny "DNS database": domain name -> IP address
 
 RECORDS = {
     "example.com":'93.184.216.34',
     "test.local":'127.0.0.1'
 }
+
+def forward_query(query_data):
+    
+    upstream_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    upstream_sock.settimeout(FORWARD_TIMEOUT)
+
+    try:
+        upstream_sock.sendto(query_data,(UPSTREAM_DNS,UPSTREAM_PORT))
+        respone_data,_ = upstream_sock.recvfrom(512)
+        return respone_data
+    except socket.timeout:
+        return None
+    finally:
+        upstream_sock.close()
+
+
 
 def parse_header(data):
     # The header is always the first 12 bytes.
@@ -67,7 +87,7 @@ def encode_domain(domain_name):
     encoded += b"\x00" # null terminator marks end of name
     return encoded
 
-def build_respones(query_data,query_header,question,ip_address):
+def build_response(query_data,query_header,question,ip_address):
     # --- Headers -----
     respones_id = query_header["id"]
 
@@ -130,11 +150,18 @@ def main():
  
         if domain in RECORDS:
             ip_address = RECORDS[domain]
-            response = build_respones(data, header, question, ip_address)
+            response = build_response(data, header, question, ip_address)
             sock.sendto(response, addr)
-            print(f"[+] Replied with {ip_address} for {domain}")
+            print(f"[+] Replied with {ip_address} for {domain} (local record)")
         else:
-            print(f"[-] No record found for {domain}, not replying (yet)")
+            print(f"[i] No local record for {domain}, forwarding to {UPSTREAM_DNS}...")
+            response = forward_query(data)
+ 
+            if response:
+                sock.sendto(response, addr)
+                print(f"[+] Forwarded response for {domain} back to client")
+            else:
+                print(f"[-] Upstream server did not respond for {domain}")
 
 
 if __name__ == "__main__":
