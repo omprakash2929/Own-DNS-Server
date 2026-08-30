@@ -146,6 +146,27 @@ def build_response(query_data,query_header,question,ip_address):
     return header + question_section + answer_section
 
 
+def build_nxdomain_respones(query_headers, question):
+    # NXDOMAIN tells the client "this domain does not exist"
+    response_id = query_headers["id"]
+    # Same flags as before, but RCODE (last 4 bits) = 3, which means NXDOMAIN
+    # 0x8180 was RCODE=0 (no error); 0x8183 sets RCODE=3 (name error)
+    
+    flags = 0x8183
+
+    qcount = 1
+    ancount = 0 # no answer records, since the domain doest't exist
+    nscount = 0
+    arcount = 0
+    
+    header = struct.pack(">6H", response_id,flags,qcount,ancount,nscount,arcount)
+    qname = encode_domain_name(question["domain_name"])
+    question_section = qname +  struct.pack(">HH", question["qtype"], question["qclass"])
+
+    return header + question_section
+    
+
+
 def main():
     # AF_INET = IPv4, SOCK_DGRAM = UDP (unlike TCP used in web servers)
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
