@@ -15,6 +15,14 @@ RECORDS = {
     "example.com":'93.184.216.34',
     "test.local":'127.0.0.1'
 }
+RECORDS_FILE = "records.json"
+
+# Standard DNS type numbers - these are fixed by the DNS spec
+TYPE_NUMBERS = {
+    "A": 1,
+    "CNAME": 5,
+    "AAAA": 28,
+}
 
 def forward_query(query_data):
     
@@ -48,7 +56,7 @@ def parse_header(data):
         "arcount": arcount,
     }
 
-RECORDS_FILE = "records.json"
+
 
 
 def load_recored():
