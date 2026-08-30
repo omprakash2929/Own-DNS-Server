@@ -79,6 +79,17 @@ def encode_domain_name(domain_name):
      encoded += b"\x00"  # null terminator marks end of name
     
      return encoded
+ 
+def encode_rdata(record_type, value):
+    # Each record type stores its answer data differently in RDATA
+    if record_type == "A":
+        return socket.inet_aton(value)  # "1.2.3.4" -> 4 raw bytes
+    elif record_type == "AAAA":
+        return socket.inet_pton(socket.AF_INET6, value)  # IPv6 -> 16 raw bytes
+    elif record_type == "CNAME":
+        return encode_domain_name(value)  # another domain name, same format as QNAME
+    else:
+        raise ValueError(f"Unsupported record type: {record_type}")
 
 def parse_question(data, offset=12):
     # The question section starts right after the 12-byte header.
