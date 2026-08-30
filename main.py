@@ -70,6 +70,16 @@ def load_recored():
         print(f"[-] Error parsing {RECORDS_FILE}: {e}")
         return {}
 
+def encode_domain_name(domain_name):
+     # Reverse of parsing: turn "example.com" back into [7]example[3]com[0]
+     parts = domain_name.split(".")
+     encoded = b""
+     for part in parts:
+         encoded += bytes([len(part)]) + part.encode("ascii")
+     encoded += b"\x00"  # null terminator marks end of name
+    
+     return encoded
+
 def parse_question(data, offset=12):
     # The question section starts right after the 12-byte header.
     # Domain names use length-prefixed labels, e.g. [7]example[3]com[0]
