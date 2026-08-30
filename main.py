@@ -1,5 +1,6 @@
 import socket
 import struct
+import json
 
 HOST = "127.0.0.1"
 PORT = 5300
@@ -47,6 +48,19 @@ def parse_header(data):
         "arcount": arcount,
     }
 
+RECORDS_FILE = "records.json"
+
+
+def load_recored():
+    try:
+        with open(RECORDS_FILE,"r") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        print(f"[-] {RECORDS_FILE} not found, starting with no local records")
+        return {}
+    except json.JSONDecodeError as e:
+        print(f"[-] Error parsing {RECORDS_FILE}: {e}")
+        return {}
 
 def parse_question(data, offset=12):
     # The question section starts right after the 12-byte header.
