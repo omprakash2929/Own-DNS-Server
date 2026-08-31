@@ -130,21 +130,24 @@ def encode_domain(domain_name):
     encoded += b"\x00" # null terminator marks end of name
     return encoded
 
-def build_response(query_data,query_header,question,ip_address):
-    # --- Headers -----
-    respones_id = query_header["id"]
-
+def build_response(query_header, question, record_type, value):
+    # --- Header ---
+    response_id = query_header["id"]  # must match the query's ID
+ 
+    # Flags breakdown (as a 16-bit value):
+    # QR=1 (this is a response), Opcode=0000, AA=0, TC=0, RD=1 (copy client's request),
+    # RA=1 (we support recursion... sort of), Z=000, RCODE=0000 (no error)
     flags = 0x8180
-
+ 
     qdcount = 1
     ancount = 1
     nscount = 0
     arcount = 0
-    
-    header = struct.pack(">6H", respones_id,flags,qdcount,ancount,nscount,arcount)
-    
+ 
+    header = struct.pack(">6H", response_id, flags, qdcount, ancount, nscount, arcount)
+ 
     # --- Question section (echoed back exactly as received) ---
-    qname = encode_domain(question["domain_name"])
+    qname = encode_domain_name(question["domain_name"])
     question_section = qname + struct.pack(">HH", question["qtype"], question["qclass"])
  
     # --- Answer section ---
@@ -152,22 +155,22 @@ def build_response(query_data,query_header,question,ip_address):
     # (right after the 12-byte header, where the question's name starts)
     name_pointer = struct.pack(">H", 0xC00C)
  
-    answer_type = 1       # A record
+    answer_type = TYPE_NUMBERS[record_type]
     answer_class = 1      # IN
     ttl = 300              # how long (seconds) a resolver may cache this
-    ip_bytes = socket.inet_aton(ip_address)  # converts "1.2.3.4" -> 4 raw bytes
-    rdlength = len(ip_bytes)
+    rdata = encode_rdata(record_type, value)
+    rdlength = len(rdata)
  
     answer_section = (
         name_pointer
         + struct.pack(">HHIH", answer_type, answer_class, ttl, rdlength)
-        + ip_bytes
+        + rdata
     )
-    
+ 
     return header + question_section + answer_section
 
 
-def build_nxdomain_respones(query_headers, question):
+def build_nxdomain_response(query_headers, question):
     # NXDOMAIN tells the client "this domain does not exist"
     response_id = query_headers["id"]
     # Same flags as before, but RCODE (last 4 bits) = 3, which means NXDOMAIN
@@ -205,18 +208,18 @@ def main():
         header = parse_header(data)
         question, _ = parse_question(data)
 
-        print(f"[+] Parsed header: {header}")
-        print(f"[+] Parsed question: {question}")
+        records = load_recored()
+        print(f"[+] Loaded {len(records)} local record(s) from {RECORDS_FILE}")
 
         # No reply sent yet - that's the next step
         
         domain = question["domain_name"]
  
-        if domain in RECORDS:
-            ip_address = RECORDS[domain]
-            response = build_response(data, header, question, ip_address)
+        if domain in records:
+            record = records[domain]
+            response = build_response(header, question, record["type"], record["value"])
             sock.sendto(response, addr)
-            print(f"[+] Replied with {ip_address} for {domain} (local record)")
+            print(f"[+] Replied with {record['type']} {record['value']} for {domain} (local record)")
         else:
             print(f"[i] No local record for {domain}, forwarding to {UPSTREAM_DNS}...")
             response = forward_query(data)
@@ -225,7 +228,9 @@ def main():
                 sock.sendto(response, addr)
                 print(f"[+] Forwarded response for {domain} back to client")
             else:
-                print(f"[-] Upstream server did not respond for {domain}")
+                print(f"[-] Upstream did not respond, sending NXDOMAIN for {domain}")
+                nx_response = build_nxdomain_response(header, question)
+                sock.sendto(nx_response, addr)
 
 
 if __name__ == "__main__":

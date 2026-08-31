@@ -1,5 +1,7 @@
 {
-  "example.com": "93.184.216.34",
-  "test.local": "127.0.0.1",
-  "myserver.dev": "192.168.1.50"
+    "example.com": {"type": "A", "value": "93.184.216.34"},
+    "test.local": {"type": "A", "value": "127.0.0.1"},
+    "myserver.dev": {"type": "A", "value": "192.168.1.50"},
+    "www.example.com": {"type": "CNAME", "value": "example.com"},
+    "ipv6.example.com": {"type": "AAAA", "value": "2606:2800:220:1:248:1893:25c8:1946"}
 }
